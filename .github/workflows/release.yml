@@ -326,7 +326,7 @@ jobs:
   update-check:
     name: Verify the published update feed with the built CLI
     needs: [metadata, publish]
-    if: needs.metadata.outputs.publish == 'true'
+    if: always() && needs.metadata.result == 'success' && needs.publish.result == 'success' && needs.metadata.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
