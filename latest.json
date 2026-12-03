@@ -14,26 +14,12 @@
       "size": 242,
       "sha256": "2bc62a1de7fb6e836e1320764e0b17bf98b3dda48ab98a75eec0851b8fd1f580"
     },
-    "magpie-cli-linux-arm64": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-arm64",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-arm64",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478587",
-      "size": 89981090,
-      "sha256": "03a17b3066cf87ac1e175d51405f5d4d02170c4e0581a776ca731fdbfef27f53"
-    },
-    "magpie-cli-android-arm64": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-android-arm64",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-android-arm64",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478547",
-      "size": 96665896,
-      "sha256": "fa4e2e048799c2460257ed9aa372b3c884eb4195734b225633ef6f9212ad3381"
-    },
-    "magpie-cli-darwin-amd64": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-darwin-amd64",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-darwin-amd64",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478540",
-      "size": 99070048,
-      "sha256": "59d9f396558894e06dab16a9403adf1a769f0a221ce695c2f170958c99dadf5c"
+    "magpie-darwin-amd64.zip": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.zip",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.zip",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478788",
+      "size": 48545259,
+      "sha256": "55373e8229b7e1f87605d90e2e22a89f6909080b596f33ecd2773654b7f6818b"
     },
     "magpie-linux-arm64": {
       "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-linux-arm64",
@@ -42,12 +28,12 @@
       "size": 100110720,
       "sha256": "a1fc00978419887656d29fc9eec485c63047ba5d2add66534f4f390d7f2930d8"
     },
-    "magpie-darwin-arm64.dmg": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-arm64.dmg",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-arm64.dmg",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478813",
-      "size": 49750186,
-      "sha256": "26ec5835f010b305ecc5424a5f1f4fb83d3aa65399bc4bb31de36fbc1beef353"
+    "magpie-linux-amd64": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-linux-amd64",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-linux-amd64",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478862",
+      "size": 108514776,
+      "sha256": "f2c79528f2065b1cc67dd762bdff9c58ec7af87ba2f73fe938fd27a01caa8250"
     },
     "magpie-cli-darwin-arm64": {
       "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-darwin-arm64",
@@ -56,12 +42,26 @@
       "size": 91921986,
       "sha256": "9debaed0659bd0a3937ca8fb918303d903a7b6fb3cdfecdea8c101fc8aaf0443"
     },
-    "magpie-darwin-amd64.zip": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.zip",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.zip",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478788",
-      "size": 48545259,
-      "sha256": "55373e8229b7e1f87605d90e2e22a89f6909080b596f33ecd2773654b7f6818b"
+    "magpie-cli-windows-amd64.exe": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-windows-amd64.exe",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-windows-amd64.exe",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478748",
+      "size": 100116480,
+      "sha256": "6f0207cd3cb701a7e32e56016cde418a991862864627c82de8953944da286c8b"
+    },
+    "magpie-cli-android-arm64": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-android-arm64",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-android-arm64",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478547",
+      "size": 96665896,
+      "sha256": "fa4e2e048799c2460257ed9aa372b3c884eb4195734b225633ef6f9212ad3381"
+    },
+    "magpie-darwin-arm64.dmg": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-arm64.dmg",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-arm64.dmg",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478813",
+      "size": 49750186,
+      "sha256": "26ec5835f010b305ecc5424a5f1f4fb83d3aa65399bc4bb31de36fbc1beef353"
     },
     "magpie-darwin-arm64.zip": {
       "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-arm64.zip",
@@ -70,12 +70,26 @@
       "size": 44534593,
       "sha256": "b7d4c6ee4b65d2bba89d7224e0924ae7ce79a5bd9ae24d333920ae0ecdb3841e"
     },
-    "magpie-cli-linux-amd64": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-amd64",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-amd64",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478575",
-      "size": 97718434,
-      "sha256": "0ff400d3fc771678346e103e8a92316e27b228222261e8b755f2711662b18253"
+    "magpie-windows-arm64.exe": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-windows-arm64.exe",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-windows-arm64.exe",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478948",
+      "size": 104471552,
+      "sha256": "1ddd09f87ed1458f58f5c4f6058b26792654a40d580b5410b3e573c36b124683"
+    },
+    "magpie-cli-darwin-amd64": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-darwin-amd64",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-darwin-amd64",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478540",
+      "size": 99070048,
+      "sha256": "59d9f396558894e06dab16a9403adf1a769f0a221ce695c2f170958c99dadf5c"
+    },
+    "magpie-darwin-amd64.dmg": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.dmg",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.dmg",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478778",
+      "size": 54993509,
+      "sha256": "fd10de8ce9f6f02cc48cc0869d7d58f0d6b261ea155016f68d1b8b17913d8162"
     },
     "magpie-windows-amd64.exe": {
       "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-windows-amd64.exe",
@@ -84,33 +98,19 @@
       "size": 113844736,
       "sha256": "646e94d428d8d36639bc15a1e6016f66a2d242a5f597af5f09cd47cb71c745c3"
     },
-    "magpie-windows-arm64.exe": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-windows-arm64.exe",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-windows-arm64.exe",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478948",
-      "size": 104471552,
-      "sha256": "1ddd09f87ed1458f58f5c4f6058b26792654a40d580b5410b3e573c36b124683"
+    "magpie-cli-linux-arm64": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-arm64",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-arm64",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478587",
+      "size": 89981090,
+      "sha256": "03a17b3066cf87ac1e175d51405f5d4d02170c4e0581a776ca731fdbfef27f53"
     },
-    "magpie-linux-amd64": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-linux-amd64",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-linux-amd64",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478862",
-      "size": 108514776,
-      "sha256": "f2c79528f2065b1cc67dd762bdff9c58ec7af87ba2f73fe938fd27a01caa8250"
-    },
-    "magpie-cli-windows-amd64.exe": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-windows-amd64.exe",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-windows-amd64.exe",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478748",
-      "size": 100116480,
-      "sha256": "6f0207cd3cb701a7e32e56016cde418a991862864627c82de8953944da286c8b"
-    },
-    "magpie-darwin-amd64.dmg": {
-      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.dmg",
-      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-darwin-amd64.dmg",
-      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478778",
-      "size": 54993509,
-      "sha256": "fd10de8ce9f6f02cc48cc0869d7d58f0d6b261ea155016f68d1b8b17913d8162"
+    "magpie-cli-linux-amd64": {
+      "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-amd64",
+      "github": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-linux-amd64",
+      "api": "https://api.github.com/repos/vg188/magpie-releases/releases/assets/826478575",
+      "size": 97718434,
+      "sha256": "0ff400d3fc771678346e103e8a92316e27b228222261e8b755f2711662b18253"
     },
     "magpie-cli-windows-arm64.exe": {
       "url": "https://github.com/vg188/magpie-releases/releases/download/v0.1.5475-vg188.retry.2/magpie-cli-windows-arm64.exe",
