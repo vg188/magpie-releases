@@ -345,4 +345,4 @@ jobs:
           forkCheckHome="$RUNNER_TEMP/update-check"
           unset MAGPIE_UPDATE_FEED MAGPIE_NOTES_FEED
           chmod +x dist/magpie-cli-linux-amd64
-          env HOME="$forkCheckHome" XDG_CONFIG_HOME="$forkCheckHome/config" XDG_CACHE_HOME="$forkCheckHome/cache" MAGPIE_NO_ACCOUNTS=1 dist/magpie-cli-linux-amd64 update --check
+          env HOME="$forkCheckHome" XDG_CONFIG_HOME="$forkCheckHome/config" XDG_CACHE_HOME="$forkCheckHome/cache" MAGPIE_NO_ACCOUNTS=1 dist/magpie-cli-linux-amd64 update check
