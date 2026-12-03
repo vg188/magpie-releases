@@ -59,7 +59,7 @@ jobs:
 
   verify:
     needs: [metadata, tooling]
-    uses: vg188/magpie/.github/workflows/fork-ci.yml@codex/fork-windows-install
+    uses: vg188/magpie/.github/workflows/fork-ci.yml@main
     with:
       source_repository: vg188/magpie
       source_ref: ${{ needs.metadata.outputs.source_sha }}

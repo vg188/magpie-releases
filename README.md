@@ -31,11 +31,11 @@ Run the Release workflow with a full source commit SHA, a version such as
 `vg188/magpie`'s main branch before publication. The source repository's
 Fork Release workflow dispatches this workflow after changes are pushed.
 
-All compilation and tests run in GitHub Actions. Release assets include
-builds made alongside verification; publication waits for every check and
-every platform. The assets cover
-both Windows architectures, native Linux and macOS architectures, seven
-CLI targets, checksums, the signature and `BUILD-INFO.txt` (18 files).
+All compilation and tests run in GitHub Actions. Platform builds run
+alongside verification; publication waits for every check and platform.
+Release assets cover both Windows architectures, native Linux and macOS
+architectures, seven CLI targets, checksums, the signature and
+`BUILD-INFO.txt` (18 files).
 macOS packages are ad-hoc signed and are not Apple notarized; Windows
 executables have no Authenticode certificate. The updater still checks
 the independent signature, file hashes and GitHub build provenance.
