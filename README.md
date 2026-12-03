@@ -16,6 +16,9 @@ comes from `SHA256SUMS`, signed by this repository's independent Ed25519
 key. The matching public key is compiled into the application; the
 private key exists only as the `UPDATE_SIGNING_KEY` Actions secret here.
 Build attestations name this repository's release workflow.
+Release tags are created on this repository's `main`; the signed build
+information records the exact application source, and attestations and
+release notes identify the workflow commit that actually ran.
 
 Only a complete verified release updates the branch. Publishing an older
 version never replaces the newest update. Stable and Daily picks are
@@ -30,6 +33,12 @@ Run the Release workflow with a full source commit SHA, a version such as
 `0.1.5475-vg188.retry.2`, and `publish=true`. The source must belong to
 `vg188/magpie`'s main branch before publication. The source repository's
 Fork Release workflow dispatches this workflow after changes are pushed.
+
+To recover only publication, provide `verified_run_id` from a completed
+Release run. Every backend, browser, build and smoke check in that run must
+have passed. Recovery verifies the original signature, every file hash
+and the signed source/version/run metadata before reusing its bundle.
+It never accepts a failed verification or changes the signed payload.
 
 All compilation and tests run in GitHub Actions. Platform builds run
 alongside verification; publication waits for every check and platform.

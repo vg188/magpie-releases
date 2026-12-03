@@ -13,3 +13,61 @@ jobs:
       - uses: actions/checkout@v4
       - name: Release ordering and channel regressions
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Prove the publisher regression detects the original permission failure
+        run: |
+          set -euo pipefail
+          cp scripts/feed.py "$RUNNER_TEMP/feed-before-permission-guard.py"
+          sed -i 's/"--target", "main"/"--target", publisher_sha/' scripts/feed.py
+          if python3 -m unittest discover -s scripts -p test_feed.py -k test_can_publish_when_publisher_branch_advances > "$RUNNER_TEMP/permission-guard.log" 2>&1; then
+            cat "$RUNNER_TEMP/permission-guard.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/permission-guard.log"
+          grep -F 'FAIL: test_can_publish_when_publisher_branch_advances' "$RUNNER_TEMP/permission-guard.log"
+          grep -F 'HTTP 403: Resource not accessible by integration' "$RUNNER_TEMP/permission-guard.log"
+          mv "$RUNNER_TEMP/feed-before-permission-guard.py" scripts/feed.py
+      - name: Prove publication recovery refuses missing or failed verification
+        run: |
+          set -euo pipefail
+          cp scripts/feed.py "$RUNNER_TEMP/feed-before-recovery-guard.py"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('scripts/feed.py')
+          source = path.read_text()
+          source = source.replace('excluded = {"Signed release and update branch", "Verify the published update feed with the built CLI"}', 'excluded = set(jobs)')
+          source = source.replace('not VERIFIED_JOBS.issubset(jobs)', 'not set().issubset(jobs)')
+          path.write_text(source)
+          PY
+          if python3 -m unittest discover -s scripts -p test_feed.py -k test_recovery_refuses_each_missing_or_failed_verification > "$RUNNER_TEMP/recovery-guard.log" 2>&1; then
+            cat "$RUNNER_TEMP/recovery-guard.log"
+            exit 1
+          fi
+          grep -F 'FAIL: test_recovery_refuses_each_missing_or_failed_verification' "$RUNNER_TEMP/recovery-guard.log"
+          mv "$RUNNER_TEMP/feed-before-recovery-guard.py" scripts/feed.py
+  permissions-check:
+    name: Verify GitHub release publishing permissions
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create and remove a temporary draft using the publisher's main target
+        run: |
+          set -euo pipefail
+          probe_tag="publisher-check-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          probe_release=""
+          cleanup() {
+            if [[ -n "$probe_release" ]]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$probe_release"
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$probe_tag"
+            fi
+          }
+          trap cleanup EXIT
+          probe_release=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$probe_tag" -f target_commitish=main -f name='Publisher permissions check' \
+            -f body='Temporary draft to verify this workflow can publish to its own main.' \
+            -F draft=true --jq .id)
+          [[ "$probe_release" =~ ^[0-9]+$ ]]
+          printf 'Verified release creation on main with the workflow token.\n'

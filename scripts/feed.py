@@ -23,6 +23,15 @@ EXPECTED = {
     "magpie-linux-amd64", "magpie-linux-arm64",
     "magpie-windows-amd64.exe", "magpie-windows-arm64.exe", "BUILD-INFO.txt",
 }
+VERIFIED_JOBS = {
+    "metadata", "tooling", "Windows desktop and cross-platform CLI",
+    "Linux desktop (amd64)", "Linux desktop (arm64)",
+    "macOS desktop (amd64)", "macOS desktop (arm64)", "Windows desktop smoke check",
+    "verify / Formatting and UI guards", "verify / Custom policy race checks",
+    "verify / Backend (ubuntu-latest)", "verify / Backend (windows-latest)",
+    *{f"verify / Pages ({engine}, {suite})" for engine in ("chromium", "webkit")
+      for suite in ("policy", "updates", "upstream")},
+}
 
 
 def compare_versions(left, right):
@@ -83,6 +92,73 @@ def run(arguments, **kwargs):
 
 def gh_json(endpoint):
     return json.loads(subprocess.check_output(["gh", "api", endpoint], text=True))
+
+
+def verify_run(run_id, config):
+    if not re.fullmatch(r"[1-9][0-9]*", run_id):
+        raise ValueError("Invalid verified workflow run")
+    repo = config["release_repository"]
+    workflow = gh_json(f"repos/{repo}/actions/runs/{run_id}")
+    if (workflow.get("status") != "completed" or workflow.get("head_branch") != "main"
+            or workflow.get("path") != ".github/workflows/release.yml"
+            or not re.fullmatch(r"[a-f0-9]{40}", workflow.get("head_sha", ""))):
+        raise ValueError("Recovery requires a completed release workflow from main")
+    if gh_json(f"repos/{repo}/compare/{workflow['head_sha']}...main")["status"] not in ("ahead", "identical"):
+        raise ValueError("The verified publisher is not on main")
+    jobs = {}
+    page = 1
+    while True:
+        response = gh_json(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100&page={page}")
+        for job in response["jobs"]:
+            name = job["name"]
+            if not isinstance(job.get("run_attempt"), int) or not isinstance(job.get("id"), int):
+                raise ValueError("Unknown verification job attempt")
+            key = (job["run_attempt"], job["id"])
+            if name not in jobs or key > (jobs[name]["run_attempt"], jobs[name]["id"]):
+                jobs[name] = job
+        if len(response["jobs"]) < 100:
+            break
+        page += 1
+    excluded = {"Signed release and update branch", "Verify the published update feed with the built CLI"}
+    if not VERIFIED_JOBS.issubset(jobs) or any(
+            job.get("status") != "completed" or job.get("conclusion") != "success"
+            for name, job in jobs.items() if name not in excluded):
+        raise ValueError("Recovery requires every backend, browser, build and smoke check to pass")
+    print(f"Verified every check in the completed release workflow {run_id}")
+
+
+def verify_bundle(dist, version, source_sha, run_id, config):
+    if (not VERSION.fullmatch(version) or not re.fullmatch(r"[a-f0-9]{40}", source_sha)
+            or not re.fullmatch(r"[1-9][0-9]*", run_id)):
+        raise ValueError("Invalid recovery build metadata")
+    names = {path.name for path in dist.iterdir() if path.is_file()}
+    if names != EXPECTED | {"SHA256SUMS", "SHA256SUMS.sig"}:
+        raise ValueError("Incomplete signed recovery bundle")
+    sums = (dist / "SHA256SUMS").read_text(encoding="utf-8")
+    prefix = f"https://github.com/{config['release_repository']}/releases/download/v{version}/"
+    assets = {}
+    for name in EXPECTED:
+        digest = hashlib.sha256()
+        with (dist / name).open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        assets[name] = {"url": prefix + name, "sha256": digest.hexdigest(), "size": (dist / name).stat().st_size}
+    verify_manifest({"version": version, "signed": {
+        "sums": sums, "sig": (dist / "SHA256SUMS.sig").read_text(encoding="ascii").strip()},
+        "assets": assets}, config)
+    info = {}
+    for line in (dist / "BUILD-INFO.txt").read_text(encoding="utf-8").splitlines():
+        name, separator, value = line.partition(": ")
+        if not separator or name in info:
+            raise ValueError("Unknown or ambiguous signed build information")
+        info[name] = value
+    expected_info = {"Repository": config["source_repository"], "Commit": source_sha, "Version": version,
+                     "Release repository": config["release_repository"], "Update branch": config["update_branch"],
+                     "Run": f"https://github.com/{config['release_repository']}/actions/runs/{run_id}"}
+    for name, expected in expected_info.items():
+        if info.get(name) != expected:
+            raise ValueError("The signed recovery build differs from the requested source, version or run")
+    print(f"Verified all {len(names)} signed recovery files for {source_sha}")
 
 
 def verify_manifest(manifest, config):
@@ -177,16 +253,18 @@ def publish(dist, version, source_sha, config):
         english, marker, chinese = body.partition("<!-- lang:zh -->")
         notes = (english.strip() + "\n\n"
                  f"Source commit: `{source_sha}`. All builds and tests ran in GitHub Actions.\n"
+                 f"Publisher workflow commit: `{publisher_sha}`.\n"
                  "macOS builds are ad-hoc signed and not Apple notarized. Windows builds have no Authenticode certificate.\n")
         if marker:
             notes += ("\n<!-- lang:zh -->\n\n" + chinese.strip() + "\n\n"
                       f"源码提交：`{source_sha}`。所有编译和测试均在 GitHub Actions 执行。\n"
+                      f"发布工作流提交：`{publisher_sha}`。\n"
                       "macOS 包使用 ad-hoc 签名，未经过 Apple 公证；Windows 包没有 Authenticode 证书。\n")
         with tempfile.TemporaryDirectory() as directory:
             note = Path(directory) / "notes.md"
             note.write_text(notes, encoding="utf-8")
             run(["gh", "release", "create", tag, *[str(dist / n) for n in sorted(EXPECTED | {"SHA256SUMS", "SHA256SUMS.sig"})],
-                 "--repo", repo, "--target", publisher_sha, "--title", f"Magpie {version} (vg188)", "--notes-file", str(note), "--latest=false"])
+                 "--repo", repo, "--target", "main", "--title", f"Magpie {version} (vg188)", "--notes-file", str(note), "--latest=false"])
     print(f"Complete release available: {repo} {tag}")
 
 
@@ -234,16 +312,21 @@ def write_json(path, value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("prepare", "publish", "refresh"))
+    parser.add_argument("action", choices=("prepare", "publish", "refresh", "verify-run", "verify-bundle"))
     parser.add_argument("--config", type=Path, default=Path("update-config.json"))
     parser.add_argument("--dist", type=Path, default=Path("dist"))
     parser.add_argument("--version", default="")
     parser.add_argument("--source-sha", default="")
     parser.add_argument("--run-url", default="")
+    parser.add_argument("--run-id", default="")
     parser.add_argument("--branch-directory", type=Path)
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
-    if args.action == "prepare":
+    if args.action == "verify-run":
+        verify_run(args.run_id, config)
+    elif args.action == "verify-bundle":
+        verify_bundle(args.dist, args.version, args.source_sha, args.run_id, config)
+    elif args.action == "prepare":
         prepare(args.dist, args.version, args.source_sha, args.run_url, config)
     elif args.action == "publish":
         publish(args.dist, args.version, args.source_sha, config)

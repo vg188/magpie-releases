@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
-from feed import EXPECTED, channel_picks, compare_versions, ordered, prepare, verify_manifest
+from feed import EXPECTED, channel_picks, compare_versions, ordered, prepare, publish, verify_bundle, verify_manifest, verify_run
 
 
 def release(version, at, urgent=False):
@@ -48,6 +48,131 @@ class UpdatePicks(unittest.TestCase):
                    release("0.1.5470-vg188.retry.1", "2026-11-26T12:00:00Z")]
         picks = channel_picks(records, datetime(2026, 12, 3, 13, tzinfo=timezone.utc))
         self.assertEqual({r["version"] for r in picks.values()}, {"0.1.5472-vg188.retry.1"})
+
+
+class PublisherPermissions(unittest.TestCase):
+    def test_can_publish_when_publisher_branch_advances(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        dist = Path(directory.name)
+        names = EXPECTED | {"SHA256SUMS", "SHA256SUMS.sig"}
+        for name in names:
+            (dist / name).write_bytes(("cloud release file: " + name).encode())
+        published = []
+
+        def github(arguments, **kwargs):
+            if arguments[:3] == ["gh", "release", "view"]:
+                return subprocess.CompletedProcess(arguments, 1)
+            if arguments[:3] != ["gh", "release", "create"]:
+                self.fail("Unexpected GitHub operation")
+            target = arguments[arguments.index("--target") + 1]
+            if target != "main":
+                raise subprocess.CalledProcessError(1, arguments, stderr="HTTP 403: Resource not accessible by integration")
+            uploaded = {Path(value).name for value in arguments[4:arguments.index("--repo")]}
+            self.assertEqual(uploaded, names)
+            note = Path(arguments[arguments.index("--notes-file") + 1]).read_text(encoding="utf-8")
+            self.assertIn("b" * 40, note)
+            self.assertIn("a" * 40, note)
+            published.append(arguments[3])
+            return subprocess.CompletedProcess(arguments, 0)
+
+        config = {"source_repository": "test/magpie", "release_repository": "test/magpie-releases"}
+        with patch.dict("os.environ", {"GITHUB_SHA": "a" * 40}), \
+                patch("feed.gh_json", return_value={"status": "ahead"}), \
+                patch("feed.subprocess.run", side_effect=github), redirect_stdout(io.StringIO()):
+            try:
+                publish(dist, "0.1.5475-vg188.retry.2", "b" * 40, config)
+            except subprocess.CalledProcessError as error:
+                self.fail("Validated publication failed after publisher main advanced: " + error.stderr)
+        self.assertEqual(published, ["v0.1.5475-vg188.retry.2"])
+
+    def test_source_outside_main_is_refused_before_publication(self):
+        config = {"source_repository": "test/magpie", "release_repository": "test/magpie-releases"}
+        for status in ("behind", "diverged"):
+            with self.subTest(status=status), patch.dict("os.environ", {"GITHUB_SHA": "a" * 40}), \
+                    patch("feed.gh_json", return_value={"status": status}), patch("feed.subprocess.run") as github:
+                with self.assertRaisesRegex(ValueError, "not on the source main branch"):
+                    publish(Path("unused"), "0.1.5475-vg188.retry.2", "b" * 40, config)
+                github.assert_not_called()
+
+
+class VerifiedRuns(unittest.TestCase):
+    def setUp(self):
+        self.config = {"release_repository": "test/magpie-releases"}
+        self.workflow = {"status": "completed", "conclusion": "failure", "head_branch": "main",
+                         "path": ".github/workflows/release.yml", "head_sha": "a" * 40}
+        names = ["metadata", "tooling", "Windows desktop and cross-platform CLI",
+                 "Linux desktop (amd64)", "Linux desktop (arm64)", "macOS desktop (amd64)", "macOS desktop (arm64)",
+                 "Windows desktop smoke check", "verify / Formatting and UI guards", "verify / Custom policy race checks",
+                 "verify / Backend (ubuntu-latest)", "verify / Backend (windows-latest)",
+                 "verify / Pages (chromium, policy)", "verify / Pages (chromium, updates)", "verify / Pages (chromium, upstream)",
+                 "verify / Pages (webkit, policy)", "verify / Pages (webkit, updates)", "verify / Pages (webkit, upstream)"]
+        self.checks = [{"id": number, "run_attempt": 1, "name": name, "status": "completed", "conclusion": "success"}
+                       for number, name in enumerate(names, 1)]
+        self.jobs = self.checks + [
+            {"id": 100, "run_attempt": 1, "name": "Signed release and update branch", "status": "completed", "conclusion": "failure"},
+            {"id": 101, "run_attempt": 1, "name": "Verify the published update feed with the built CLI", "status": "completed", "conclusion": "skipped"}]
+        self.compare = {"status": "ahead"}
+
+    def github(self, endpoint):
+        if "/jobs?" in endpoint:
+            page = int(endpoint.rsplit("page=", 1)[1])
+            return {"jobs": self.jobs[(page - 1) * 100:page * 100]}
+        if "/compare/" in endpoint:
+            return self.compare
+        return self.workflow
+
+    def validate(self):
+        with patch("feed.gh_json", side_effect=self.github), redirect_stdout(io.StringIO()):
+            verify_run("123", self.config)
+
+    def test_failed_publication_can_reuse_all_successful_checks(self):
+        self.validate()
+
+    def test_recovery_refuses_each_missing_or_failed_verification(self):
+        original = copy.deepcopy(self.jobs)
+        for check in self.checks:
+            for fault in ("missing", "failure", "in_progress"):
+                with self.subTest(check=check["name"], fault=fault):
+                    self.jobs = copy.deepcopy(original)
+                    item = next(job for job in self.jobs if job["name"] == check["name"])
+                    if fault == "missing":
+                        self.jobs.remove(item)
+                    elif fault == "failure":
+                        item["conclusion"] = "failure"
+                    else:
+                        item["status"] = "in_progress"
+                    with self.assertRaises(ValueError):
+                        self.validate()
+
+    def test_an_older_pass_cannot_hide_a_later_failed_attempt(self):
+        self.jobs.append(dict(self.checks[0], id=200, run_attempt=2, conclusion="failure"))
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_unknown_job_attempts_fail_closed(self):
+        self.jobs[0].pop("run_attempt")
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_recovery_checks_every_page_and_additional_checks(self):
+        self.jobs += [dict(self.checks[0], id=300 + number, name=f"Extra check {number}") for number in range(80)]
+        self.jobs.append(dict(self.checks[0], id=400, name="Extra required check", conclusion="failure"))
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_unfinished_or_unrelated_workflows_cannot_be_reused(self):
+        for field, value in (("status", "in_progress"), ("head_branch", "other"),
+                             ("path", ".github/workflows/ci.yml"), ("head_sha", "unknown")):
+            with self.subTest(field=field):
+                original = dict(self.workflow)
+                self.workflow[field] = value
+                with self.assertRaises(ValueError):
+                    self.validate()
+                self.workflow = original
+        self.compare = {"status": "diverged"}
+        with self.assertRaises(ValueError):
+            self.validate()
 
 
 class SignedManifests(unittest.TestCase):
@@ -137,6 +262,27 @@ class SignedManifests(unittest.TestCase):
         (self.dist / "magpie-darwin-arm64.dmg").unlink()
         with patch.dict("os.environ", {"UPDATE_SIGNING_KEY": self.private}), self.assertRaisesRegex(ValueError, "missing"):
             prepare(self.dist, self.version, "a" * 40, "https://github.com/test/magpie-releases/actions/runs/1", self.config)
+
+    def test_recovery_verifies_the_original_signed_bundle(self):
+        verify_bundle(self.dist, self.version, "a" * 40, "1", self.config)
+
+    def test_recovery_refuses_payload_bytes_changed_after_signing(self):
+        (self.dist / "magpie-windows-amd64.exe").write_bytes(b"changed executable")
+        with self.assertRaises(ValueError):
+            verify_bundle(self.dist, self.version, "a" * 40, "1", self.config)
+
+    def test_a_valid_signature_for_other_source_cannot_be_reused(self):
+        with patch.dict("os.environ", {"UPDATE_SIGNING_KEY": self.private}), redirect_stdout(io.StringIO()):
+            prepare(self.dist, self.version, "b" * 40, "https://github.com/test/magpie-releases/actions/runs/1", self.config)
+        with self.assertRaises(ValueError):
+            verify_bundle(self.dist, self.version, "a" * 40, "1", self.config)
+
+    def test_recovery_refuses_another_run_or_missing_file(self):
+        with self.assertRaises(ValueError):
+            verify_bundle(self.dist, self.version, "a" * 40, "2", self.config)
+        (self.dist / "magpie-windows-arm64.exe").unlink()
+        with self.assertRaises(ValueError):
+            verify_bundle(self.dist, self.version, "a" * 40, "1", self.config)
 
 
 if __name__ == "__main__":

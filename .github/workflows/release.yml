@@ -18,9 +18,14 @@ on:
         description: 'Publish a complete signed release and update the feeds'
         default: true
         type: boolean
+      verified_run_id:
+        description: 'Recover only publication from a completed, fully verified signed release run'
+        default: ''
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: independent-release
@@ -33,6 +38,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       source_sha: ${{ steps.meta.outputs.source_sha }}
       publish: ${{ steps.meta.outputs.publish }}
+      verified_run_id: ${{ steps.meta.outputs.verified_run_id }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate the source and release inputs
@@ -41,6 +47,8 @@ jobs:
           SOURCE_SHA: ${{ github.event.client_payload.source_sha || inputs.source_sha }}
           VERSION: ${{ github.event.client_payload.version || inputs.version }}
           PUBLISH: ${{ github.event.client_payload.publish || inputs.publish }}
+          VERIFIED_RUN_ID: ${{ github.event.client_payload.verified_run_id || inputs.verified_run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'A full source commit SHA is required'; exit 1; }
@@ -49,6 +57,10 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
           echo "publish=${PUBLISH:-false}" >> "$GITHUB_OUTPUT"
+          if [[ -n "$VERIFIED_RUN_ID" ]]; then
+            python3 scripts/feed.py verify-run --run-id "$VERIFIED_RUN_ID"
+          fi
+          echo "verified_run_id=$VERIFIED_RUN_ID" >> "$GITHUB_OUTPUT"
 
   tooling:
     runs-on: ubuntu-latest
@@ -59,6 +71,7 @@ jobs:
 
   verify:
     needs: [metadata, tooling]
+    if: needs.metadata.outputs.verified_run_id == ''
     uses: vg188/magpie/.github/workflows/fork-ci.yml@main
     with:
       source_repository: vg188/magpie
@@ -67,6 +80,7 @@ jobs:
   portable:
     name: Windows desktop and cross-platform CLI
     needs: [metadata, tooling]
+    if: needs.metadata.outputs.verified_run_id == ''
     runs-on: ubuntu-latest
     timeout-minutes: 65
     env:
@@ -98,6 +112,7 @@ jobs:
   linux:
     name: Linux desktop (${{ matrix.arch }})
     needs: [metadata, tooling]
+    if: needs.metadata.outputs.verified_run_id == ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -142,6 +157,7 @@ jobs:
   macos:
     name: macOS desktop (${{ matrix.arch }})
     needs: [metadata, tooling]
+    if: needs.metadata.outputs.verified_run_id == ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -188,6 +204,7 @@ jobs:
   windows-check:
     name: Windows desktop smoke check
     needs: [metadata, portable]
+    if: needs.metadata.outputs.verified_run_id == ''
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -234,11 +251,17 @@ jobs:
 
   publish:
     name: Signed release and update branch
-    needs: [metadata, verify, portable, linux, macos, windows-check]
+    needs: [metadata, tooling, verify, portable, linux, macos, windows-check]
+    if: >-
+      always() && needs.metadata.result == 'success' && needs.tooling.result == 'success' &&
+      (needs.metadata.outputs.verified_run_id != '' ||
+      (needs.verify.result == 'success' && needs.portable.result == 'success' &&
+      needs.linux.result == 'success' && needs.macos.result == 'success' && needs.windows-check.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
+      actions: read
       id-token: write
       attestations: write
     env:
@@ -246,14 +269,28 @@ jobs:
       VERSION: ${{ needs.metadata.outputs.version }}
       SOURCE_SHA: ${{ needs.metadata.outputs.source_sha }}
       PUBLISH: ${{ needs.metadata.outputs.publish }}
+      VERIFIED_RUN_ID: ${{ needs.metadata.outputs.verified_run_id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: env.VERIFIED_RUN_ID == ''
         with:
           pattern: build-*
           path: dist
           merge-multiple: true
+      - name: Download the signed bundle from the verified run
+        if: env.VERIFIED_RUN_ID != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-${{ needs.metadata.outputs.version }}
+          path: dist
+          run-id: ${{ needs.metadata.outputs.verified_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify the original signature, every payload and the exact source
+        if: env.VERIFIED_RUN_ID != ''
+        run: python3 scripts/feed.py verify-bundle --version "$VERSION" --source-sha "$SOURCE_SHA" --run-id "$VERIFIED_RUN_ID"
       - name: Prepare checksums and the independent signature
+        if: env.VERIFIED_RUN_ID == ''
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
@@ -267,6 +304,7 @@ jobs:
           name: signed-release-${{ needs.metadata.outputs.version }}
           path: dist/*
           if-no-files-found: error
+          overwrite: true
       - name: Publish the complete release
         if: env.PUBLISH == 'true'
         run: python3 scripts/feed.py publish --version "$VERSION" --source-sha "$SOURCE_SHA"
@@ -298,6 +336,8 @@ jobs:
         with:
           name: build-portable
           path: dist
+          run-id: ${{ needs.metadata.outputs.verified_run_id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Run the compiled updater against its default branch
         run: |
           set -euo pipefail
