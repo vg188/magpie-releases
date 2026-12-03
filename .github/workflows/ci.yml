@@ -61,7 +61,12 @@ jobs:
           cleanup() {
             if [[ -n "$probe_release" ]]; then
               gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$probe_release"
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$probe_tag"
+              if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$probe_tag" > /dev/null 2> "$RUNNER_TEMP/probe-ref.log"; then
+                gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$probe_tag"
+              elif ! grep -F '(HTTP 404)' "$RUNNER_TEMP/probe-ref.log" > /dev/null; then
+                cat "$RUNNER_TEMP/probe-ref.log"
+                exit 1
+              fi
             fi
           }
           trap cleanup EXIT
