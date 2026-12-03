@@ -66,7 +66,7 @@ jobs:
 
   portable:
     name: Windows desktop and cross-platform CLI
-    needs: [metadata, verify]
+    needs: [metadata, tooling]
     runs-on: ubuntu-latest
     timeout-minutes: 65
     env:
@@ -97,7 +97,7 @@ jobs:
 
   linux:
     name: Linux desktop (${{ matrix.arch }})
-    needs: [metadata, verify]
+    needs: [metadata, tooling]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -141,7 +141,7 @@ jobs:
 
   macos:
     name: macOS desktop (${{ matrix.arch }})
-    needs: [metadata, verify]
+    needs: [metadata, tooling]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -234,7 +234,7 @@ jobs:
 
   publish:
     name: Signed release and update branch
-    needs: [metadata, portable, linux, macos, windows-check]
+    needs: [metadata, verify, portable, linux, macos, windows-check]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

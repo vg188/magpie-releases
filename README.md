@@ -32,6 +32,8 @@ Run the Release workflow with a full source commit SHA, a version such as
 Fork Release workflow dispatches this workflow after changes are pushed.
 
 All compilation and tests run in GitHub Actions. Release assets include
+builds made alongside verification; publication waits for every check and
+every platform. The assets cover
 both Windows architectures, native Linux and macOS architectures, seven
 CLI targets, checksums, the signature and `BUILD-INFO.txt` (18 files).
 macOS packages are ad-hoc signed and are not Apple notarized; Windows
