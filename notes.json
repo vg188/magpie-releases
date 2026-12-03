@@ -1,0 +1,9 @@
+{
+  "releases": [
+    {
+      "version": "0.1.5475-vg188.retry.2",
+      "notes": "## Changes\n\n- Provider Errors has a third, custom mode: match status codes and error text, set retries and backoff, and choose the response or fallback after retries are exhausted.\n- Updates use `vg188/magpie-releases` and its `updates` branch, with an independent Ed25519 key and GitHub build provenance.\n- Fixed a Windows download reopening the installed official build because of unrelated numeric resource versions.\n- Synchronized official Magpie `0.1.5475`, source commit `c369c70d006662d2c9bee254383f2170c3529b47`. This includes plugin models remaining visible during host restarts, Claude context window preferences, account routing fixes and the Library's chosen-agent list.\n\nDownload the desktop or CLI asset for your system from this release. An installed fork updates from this repository automatically.\n\nSource commit: `f9c58fa5bdeec0f1faf52bf67c171aee1b41f9b2`. All builds and tests ran in GitHub Actions.\nPublisher workflow commit: `2569cf882d81535c0a03a6cc183f9f96873e30f6`.\nmacOS builds are ad-hoc signed and not Apple notarized. Windows builds have no Authenticode certificate.\n\n<!-- lang:zh -->\n\n## 更新内容\n\n- 供应商“错误”增加第三种“自定义”模式：按状态码、错误文本匹配，配置重试次数、间隔和退避方式，以及耗尽后的响应或回退动作。\n- 更新来自 `vg188/magpie-releases` 的 `updates` 分支，使用独立 Ed25519 签名密钥和 GitHub 构建来源验证。\n- 修复 Windows 下载的定制版因资源版本号比较而转去打开已安装官方版的问题。\n- 同步官方 Magpie `0.1.5475`，源码提交 `c369c70d006662d2c9bee254383f2170c3529b47`。包含插件宿主重启时保留模型列表、Claude 上下文窗口设置、账户路由修复和“资源库”的已选代理列表调整。\n\n下载本次发布中对应系统的桌面版或 CLI。安装后自动从这个仓库更新。\n\n源码提交：`f9c58fa5bdeec0f1faf52bf67c171aee1b41f9b2`。所有编译和测试均在 GitHub Actions 执行。\n发布工作流提交：`2569cf882d81535c0a03a6cc183f9f96873e30f6`。\nmacOS 包使用 ad-hoc 签名，未经过 Apple 公证；Windows 包没有 Authenticode 证书。\n",
+      "url": "https://github.com/vg188/magpie-releases/releases/tag/v0.1.5475-vg188.retry.2"
+    }
+  ]
+}
