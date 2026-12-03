@@ -1,0 +1,308 @@
+name: Release
+
+on:
+  repository_dispatch:
+    types: [release]
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Full commit SHA of vg188/magpie to build'
+        required: true
+        type: string
+      version:
+        description: 'Independent version without v prefix'
+        required: true
+        default: '0.1.5475-vg188.retry.2'
+        type: string
+      publish:
+        description: 'Publish a complete signed release and update the feeds'
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: independent-release
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      source_sha: ${{ steps.meta.outputs.source_sha }}
+      publish: ${{ steps.meta.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the source and release inputs
+        id: meta
+        env:
+          SOURCE_SHA: ${{ github.event.client_payload.source_sha || inputs.source_sha }}
+          VERSION: ${{ github.event.client_payload.version || inputs.version }}
+          PUBLISH: ${{ github.event.client_payload.publish || inputs.publish }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'A full source commit SHA is required'; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || { echo 'Invalid version'; exit 1; }
+          test "$(python3 -c 'import json;print(json.load(open("update-config.json"))["release_repository"])')" = "$GITHUB_REPOSITORY"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "publish=${PUBLISH:-false}" >> "$GITHUB_OUTPUT"
+
+  tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release ordering and update branch behavior
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+  verify:
+    needs: [metadata, tooling]
+    uses: vg188/magpie/.github/workflows/fork-ci.yml@codex/fork-windows-install
+    with:
+      source_repository: vg188/magpie
+      source_ref: ${{ needs.metadata.outputs.source_sha }}
+
+  portable:
+    name: Windows desktop and cross-platform CLI
+    needs: [metadata, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vg188/magpie
+          ref: ${{ needs.metadata.outputs.source_sha }}
+          path: source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/go.mod
+      - name: Build using the official release targets and independent trust key
+        working-directory: source
+        timeout-minutes: 55
+        run: |
+          set -euo pipefail
+          FLAGS=$(bash ../scripts/build-flags.sh ../update-config.json "$VERSION")
+          make release-cli release-windows VERSION="$VERSION" LDFLAGS="$FLAGS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-portable
+          path: source/dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux desktop (${{ matrix.arch }})
+    needs: [metadata, verify]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, arch: amd64}
+          - {os: ubuntu-22.04-arm, arch: arm64}
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vg188/magpie
+          ref: ${{ needs.metadata.outputs.source_sha }}
+          path: source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/go.mod
+      - name: Install GTK and WebKitGTK
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: Build the native desktop
+        working-directory: source
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          FLAGS=$(bash ../scripts/build-flags.sh ../update-config.json "$VERSION")
+          make release-linux VERSION="$VERSION" LDFLAGS="$FLAGS"
+          mkdir -p "$RUNNER_TEMP/linux-check"
+          env HOME="$RUNNER_TEMP/linux-check" XDG_CONFIG_HOME="$RUNNER_TEMP/linux-check/config" XDG_CACHE_HOME="$RUNNER_TEMP/linux-check/cache" dist/magpie-linux-${{ matrix.arch }} --version | grep -F "magpie $VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-linux-${{ matrix.arch }}
+          path: source/dist/magpie-linux-*
+          if-no-files-found: error
+
+  macos:
+    name: macOS desktop (${{ matrix.arch }})
+    needs: [metadata, verify]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, arch: arm64}
+          - {os: macos-15-intel, arch: amd64}
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vg188/magpie
+          ref: ${{ needs.metadata.outputs.source_sha }}
+          path: source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/go.mod
+      - name: Build, sign and package the app
+        working-directory: source
+        timeout-minutes: 50
+        run: |
+          set -euo pipefail
+          FLAGS=$(bash ../scripts/build-flags.sh ../update-config.json "$VERSION")
+          make app VERSION="$VERSION" LDFLAGS="$FLAGS"
+          codesign --force --entitlements build/darwin/magpie.entitlements --sign - magpie.app
+          codesign --verify --deep --strict magpie.app
+          mkdir -p "$RUNNER_TEMP/mac-check"
+          env HOME="$RUNNER_TEMP/mac-check" magpie.app/Contents/MacOS/magpie --version | grep -F "magpie $VERSION"
+          mkdir -p dist "$RUNNER_TEMP/dmg"
+          ditto -c -k --sequesterRsrc --keepParent magpie.app "dist/magpie-darwin-${{ matrix.arch }}.zip"
+          ditto magpie.app "$RUNNER_TEMP/dmg/magpie.app"
+          ln -s /Applications "$RUNNER_TEMP/dmg/Applications"
+          hdiutil create -volname "Magpie $VERSION" -srcfolder "$RUNNER_TEMP/dmg" -ov -format UDZO "dist/magpie-darwin-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-macos-${{ matrix.arch }}
+          path: source/dist/*
+          if-no-files-found: error
+
+  windows-check:
+    name: Windows desktop smoke check
+    needs: [metadata, portable]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-portable
+          path: dist
+      - name: Launch the built desktop in an isolated profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $smokeRoot = Join-Path $env:RUNNER_TEMP 'magpie-fork-smoke'
+          New-Item -ItemType Directory -Force -Path $smokeRoot | Out-Null
+          $env:HOME = $smokeRoot
+          $env:USERPROFILE = $smokeRoot
+          $env:LOCALAPPDATA = Join-Path $smokeRoot 'Local'
+          $env:APPDATA = Join-Path $smokeRoot 'Roaming'
+          $env:XDG_CONFIG_HOME = Join-Path $smokeRoot 'config'
+          $env:XDG_CACHE_HOME = Join-Path $smokeRoot 'cache'
+          $env:MAGPIE_NO_ACCOUNTS = '1'
+          $env:MAGPIE_NO_INSTALL = '1'
+          $env:MAGPIE_UPDATE_FEED = 'http://127.0.0.1:9/'
+          $exe = (Resolve-Path 'dist/magpie-windows-amd64.exe').Path
+          $version = (& $exe --version | Out-String).Trim()
+          if ($version -ne "magpie $env:VERSION") { throw "Wrong executable: $version" }
+          $p = Start-Process -FilePath $exe -ArgumentList tray -WindowStyle Hidden -PassThru -RedirectStandardOutput "$smokeRoot/out.log" -RedirectStandardError "$smokeRoot/err.log"
+          try {
+            $ready = $false
+            foreach ($attempt in 1..45) {
+              if ($p.HasExited) { Get-Content "$smokeRoot/out.log", "$smokeRoot/err.log"; throw "Desktop exited: $($p.ExitCode)" }
+              try {
+                $reply = Invoke-RestMethod http://127.0.0.1:3425/v1/magpie/restart -Method Post -ContentType application/json -UserAgent 'magpie-release-check' -Body '{}' -TimeoutSec 2
+                if ($reply.version -eq $env:VERSION) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if (-not $ready) { Get-Content "$smokeRoot/out.log", "$smokeRoot/err.log"; throw 'Built desktop did not serve its gateway' }
+            Write-Output "Verified the built Windows desktop: $env:VERSION"
+          } finally {
+            if (-not $p.HasExited) { taskkill.exe /PID $p.Id /T /F | Out-Null }
+          }
+
+  publish:
+    name: Signed release and update branch
+    needs: [metadata, portable, linux, macos, windows-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.metadata.outputs.version }}
+      SOURCE_SHA: ${{ needs.metadata.outputs.source_sha }}
+      PUBLISH: ${{ needs.metadata.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: build-*
+          path: dist
+          merge-multiple: true
+      - name: Prepare checksums and the independent signature
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          python3 scripts/feed.py prepare --version "$VERSION" --source-sha "$SOURCE_SHA" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Attest every release file
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-${{ needs.metadata.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Publish the complete release
+        if: env.PUBLISH == 'true'
+        run: python3 scripts/feed.py publish --version "$VERSION" --source-sha "$SOURCE_SHA"
+      - name: Update only this repository's signed update branch
+        if: env.PUBLISH == 'true'
+        run: |
+          set -euo pipefail
+          git fetch origin updates
+          git worktree add --detach "$RUNNER_TEMP/updates" origin/updates
+          python3 scripts/feed.py refresh --version "$VERSION" --branch-directory "$RUNNER_TEMP/updates"
+          git -C "$RUNNER_TEMP/updates" config user.name 'github-actions[bot]'
+          git -C "$RUNNER_TEMP/updates" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$RUNNER_TEMP/updates" add .
+          if ! git -C "$RUNNER_TEMP/updates" diff --cached --quiet; then
+            git -C "$RUNNER_TEMP/updates" commit -m "updates: publish signed $VERSION"
+            git -C "$RUNNER_TEMP/updates" push origin HEAD:updates
+          fi
+
+  update-check:
+    name: Verify the published update feed with the built CLI
+    needs: [metadata, publish]
+    if: needs.metadata.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-portable
+          path: dist
+      - name: Run the compiled updater against its default branch
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/update-check"
+          forkCheckHome="$RUNNER_TEMP/update-check"
+          unset MAGPIE_UPDATE_FEED MAGPIE_NOTES_FEED
+          chmod +x dist/magpie-cli-linux-amd64
+          env HOME="$forkCheckHome" XDG_CONFIG_HOME="$forkCheckHome/config" XDG_CACHE_HOME="$forkCheckHome/cache" MAGPIE_NO_ACCOUNTS=1 dist/magpie-cli-linux-amd64 update --check

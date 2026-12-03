@@ -1,0 +1,31 @@
+name: Refresh independent update channels
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: independent-release
+  cancel-in-progress: false
+jobs:
+  channels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh verified picks from this fork's history
+        run: |
+          set -euo pipefail
+          git fetch origin updates
+          git worktree add --detach "$RUNNER_TEMP/updates" origin/updates
+          python3 scripts/feed.py refresh --branch-directory "$RUNNER_TEMP/updates"
+          git -C "$RUNNER_TEMP/updates" config user.name 'github-actions[bot]'
+          git -C "$RUNNER_TEMP/updates" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$RUNNER_TEMP/updates" add .
+          if ! git -C "$RUNNER_TEMP/updates" diff --cached --quiet; then
+            git -C "$RUNNER_TEMP/updates" commit -m 'updates: refresh independent stable and daily picks'
+            git -C "$RUNNER_TEMP/updates" push origin HEAD:updates
+          fi
