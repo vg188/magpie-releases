@@ -30,7 +30,7 @@ VERIFIED_JOBS = {
     "verify / Formatting and UI guards", "verify / Custom policy race checks",
     "verify / Backend (ubuntu-latest)", "verify / Backend (windows-latest)",
     *{f"verify / Pages ({engine}, {suite})" for engine in ("chromium", "webkit")
-      for suite in ("policy", "updates", "upstream")},
+      for suite in ("policy", "routing", "updates", "upstream")},
 }
 
 

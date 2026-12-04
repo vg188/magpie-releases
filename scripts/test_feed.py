@@ -105,8 +105,8 @@ class VerifiedRuns(unittest.TestCase):
                  "Linux desktop (amd64)", "Linux desktop (arm64)", "macOS desktop (amd64)", "macOS desktop (arm64)",
                  "Windows desktop smoke check", "verify / Formatting and UI guards", "verify / Custom policy race checks",
                  "verify / Backend (ubuntu-latest)", "verify / Backend (windows-latest)",
-                 "verify / Pages (chromium, policy)", "verify / Pages (chromium, updates)", "verify / Pages (chromium, upstream)",
-                 "verify / Pages (webkit, policy)", "verify / Pages (webkit, updates)", "verify / Pages (webkit, upstream)"]
+                 "verify / Pages (chromium, policy)", "verify / Pages (chromium, routing)", "verify / Pages (chromium, updates)", "verify / Pages (chromium, upstream)",
+                 "verify / Pages (webkit, policy)", "verify / Pages (webkit, routing)", "verify / Pages (webkit, updates)", "verify / Pages (webkit, upstream)"]
         self.checks = [{"id": number, "run_attempt": 1, "name": name, "status": "completed", "conclusion": "success"}
                        for number, name in enumerate(names, 1)]
         self.jobs = self.checks + [

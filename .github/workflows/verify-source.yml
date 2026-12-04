@@ -12,7 +12,7 @@ on:
         default: false
         type: boolean
       ui_only:
-        description: 'Diagnose update and Library pages only'
+        description: 'Run the static and browser suites without compiling backend tests'
         default: false
         type: boolean
 
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: application-source-verification-${{ inputs.format_only && 'format' || 'full' }}
+  group: application-source-verification-${{ inputs.format_only && 'format' || inputs.ui_only && 'ui' || 'full' }}
   cancel-in-progress: false
 
 jobs:
