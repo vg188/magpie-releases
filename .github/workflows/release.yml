@@ -72,7 +72,7 @@ jobs:
   verify:
     needs: [metadata, tooling]
     if: needs.metadata.outputs.verified_run_id == ''
-    uses: vg188/magpie/.github/workflows/fork-ci.yml@codex/configurable-routing
+    uses: vg188/magpie/.github/workflows/fork-ci.yml@main
     with:
       source_repository: vg188/magpie
       source_ref: ${{ needs.metadata.outputs.source_sha }}
