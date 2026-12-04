@@ -1,0 +1,48 @@
+name: Verify application source
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Exact vg188/magpie commit to verify without publishing'
+        required: true
+        type: string
+      format_only:
+        description: 'Return a cloud gofmt patch and static guards only'
+        default: false
+        type: boolean
+      ui_only:
+        description: 'Diagnose update and Library pages only'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-source-verification-${{ inputs.format_only && 'format' || 'full' }}
+  cancel-in-progress: false
+
+jobs:
+  input:
+    runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.check.outputs.source_sha }}
+    steps:
+      - name: Require an exact source commit
+        id: check
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'A full source SHA is required'; exit 1; }
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: input
+    uses: vg188/magpie/.github/workflows/fork-ci.yml@codex/configurable-routing
+    with:
+      source_repository: vg188/magpie
+      source_ref: ${{ needs.input.outputs.source_sha }}
+      format_only: ${{ inputs.format_only }}
+      ui_only: ${{ inputs.ui_only }}
