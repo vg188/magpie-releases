@@ -214,6 +214,21 @@ class SignedManifests(unittest.TestCase):
         self.assertIn("Commit: " + "a" * 40, info)
         self.assertIn("Update branch: updates", info)
 
+    def test_checksum_wire_bytes_ignore_platform_text_newlines(self):
+        original = Path.write_text
+
+        def windows_text(path, text, *args, **kwargs):
+            if path.name == "SHA256SUMS":
+                return path.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+            return original(path, text, *args, **kwargs)
+
+        with patch.dict("os.environ", {"UPDATE_SIGNING_KEY": self.private}), \
+                patch("pathlib.Path.write_text", windows_text), redirect_stdout(io.StringIO()):
+            prepare(self.dist, self.version, "a" * 40,
+                    "https://github.com/test/magpie-releases/actions/runs/1", self.config)
+        self.assertNotIn(b"\r", (self.dist / "SHA256SUMS").read_bytes(),
+                         "signed checksum bytes changed with platform newline translation")
+
     def test_altered_signed_hashes_cannot_publish_a_different_file(self):
         manifest = copy.deepcopy(self.manifest)
         name = "magpie-windows-amd64.exe"

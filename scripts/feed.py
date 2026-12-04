@@ -210,7 +210,7 @@ def prepare(dist, version, source_sha, run_url, config):
             for chunk in iter(lambda: source.read(1024 * 1024), b""):
                 digest.update(chunk)
         lines.append(f"{digest.hexdigest()}  {name}\n")
-    (dist / "SHA256SUMS").write_text("".join(lines), encoding="utf-8")
+    (dist / "SHA256SUMS").write_bytes("".join(lines).encode("utf-8"))
     private = os.environ.get("UPDATE_SIGNING_KEY", "")
     if not private:
         raise ValueError("Independent signing key is missing")
